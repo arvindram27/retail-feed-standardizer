@@ -1,0 +1,7 @@
+# Runtime pins for the retail-feed-standardizer smoke check.
+# Same four pins as an earlier local project, as reported on 17 Nov 2026.
+# Metadata compatibility was read from PyPI and Spark docs. Installed and run on 17 Nov 2026.
+pyspark==4.2.0
+delta-spark==4.4.1
+pandas==2.3.3
+pyarrow==26.0.1

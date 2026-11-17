@@ -1,0 +1,52 @@
+{
+  "source_system": "ecommerce",
+  "mapping_version": "ecommerce_v1",
+  "format": "jsonl",
+  "delimiter": null,
+  "header_required": false,
+  "encoding": "utf-8",
+  "required_source_fields": [
+    "order_line_id",
+    "merchant_id",
+    "product_id",
+    "order_ts",
+    "qty",
+    "price_total",
+    "currency_code"
+  ],
+  "columns": {
+    "order_line_id": "record_id",
+    "merchant_id": "retailer_key",
+    "product_id": "product_key",
+    "order_ts": "sale_date",
+    "qty": "units",
+    "price_total": "sales_value",
+    "currency_code": "currency"
+  },
+  "date_handling": {
+    "source_column": "order_ts",
+    "source_format": "ISO-8601 timestamp",
+    "derived_column": "sale_date",
+    "derivation": "UTC calendar date of order_ts",
+    "standard_type": "date",
+    "reference_date": "2026-11-01",
+    "future_dates_rejected": true
+  },
+  "value_handling": {
+    "source_column": "price_total",
+    "standard_column": "sales_value",
+    "source_type": "JSON string",
+    "scale_factor": "1",
+    "minor_units": false,
+    "rounding": "none",
+    "target_type": "decimal(18,2)",
+    "invalid_values": "BAD_TYPE"
+  },
+  "allowed_currencies": [
+    "INR"
+  ],
+  "notes": [
+    "One JSON object per physical line. A line that is not valid JSON is a BAD_RECORD row, never a structure rejection.",
+    "Amounts are used exactly as written. NaN, Infinity, more than 2 decimals or a value that does not fit decimal(18,2) is BAD_TYPE."
+  ]
+}

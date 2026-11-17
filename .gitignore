@@ -1,0 +1,29 @@
+# Generated synthetic input and local output. Never committed.
+data/
+
+# Delta table folders if ever written outside data/
+_delta_log/
+_sosp/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Spark local output
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Editor and OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,49 @@
+{
+  "source_system": "store_pos",
+  "mapping_version": "store_pos_v1",
+  "format": "csv",
+  "delimiter": ",",
+  "header_required": true,
+  "encoding": "utf-8",
+  "required_source_fields": [
+    "receipt_line_id",
+    "store_id",
+    "gtin",
+    "sale_date",
+    "units",
+    "sales_amount",
+    "currency"
+  ],
+  "columns": {
+    "receipt_line_id": "record_id",
+    "store_id": "retailer_key",
+    "gtin": "product_key",
+    "sale_date": "sale_date",
+    "units": "units",
+    "sales_amount": "sales_value",
+    "currency": "currency"
+  },
+  "date_handling": {
+    "source_column": "sale_date",
+    "source_format": "YYYY-MM-DD",
+    "standard_type": "date",
+    "reference_date": "2026-11-01",
+    "future_dates_rejected": true
+  },
+  "value_handling": {
+    "source_column": "sales_amount",
+    "standard_column": "sales_value",
+    "scale_factor": "1",
+    "minor_units": false,
+    "rounding": "none",
+    "target_type": "decimal(18,2)",
+    "invalid_values": "BAD_TYPE"
+  },
+  "allowed_currencies": [
+    "INR"
+  ],
+  "notes": [
+    "The minimum demo accepts INR only. Any other currency code is quarantined as BAD_CURRENCY.",
+    "Amounts are used exactly as written. There is no rounding and no silent cast to null."
+  ]
+}
