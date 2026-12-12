@@ -1,8 +1,10 @@
-"""Pipeline orchestration for one run of the two G2 fixtures.
+"""Pipeline orchestration for one run of the three frozen fixtures.
 
-Order per file: structure checks and row work in memory, then STARTED,
-standard, quarantine, reconciliation on the persisted tables, and COMPLETED
-only if both checks pass. Four Delta transactions per file, not atomic.
+Order per file: structure checks, the row rules, in-file identity, cross-file
+identity against the standard table, then a freeze of the resolved rows in
+memory. Only then STARTED, standard, quarantine, reconciliation on the
+persisted tables, and COMPLETED if both checks pass. Four Delta transactions
+per accepted file, not atomic.
 """
 
 import argparse
@@ -22,9 +24,10 @@ from . import (
     validation,
 )
 
+# One tuple of fixture file names per source. The run order is by file name.
 FILES_BY_SOURCE = {
-    "store_pos": generator.FEED_A_FILE_NAME,
-    "ecommerce": generator.FEED_B_FILE_NAME,
+    "store_pos": (generator.FEED_A_FILE_NAME, generator.FEED_A_G3_FILE_NAME),
+    "ecommerce": (generator.FEED_B_FILE_NAME,),
 }
 
 
@@ -98,6 +101,12 @@ def run_file(spark, config_path, file_path, table_root, run_id):
 
     validated = spark.createDataFrame(row_dicts, spark_session.VALIDATED_SCHEMA)
     resolved = identity.resolve_in_file(validated, config["source_system"])
+
+    standard_keys = identity.load_standard_keys(
+        spark, paths["standard"], config["source_system"]
+    )
+    resolved = identity.resolve_across_files(resolved, standard_keys)
+    resolved = identity.freeze(spark, resolved)
 
     expected = reconcile.expected_value_totals(row_dicts)
     identity_values = {
@@ -195,14 +204,8 @@ def run_file(spark, config_path, file_path, table_root, run_id):
     }
 
 
-def run_all(spark, config_paths, data_dir, table_root, run_id):
-    """Run every config against its fixture, in ascending file name order."""
-    jobs = []
-    for config_path in config_paths:
-        config = mapping.load_config(config_path)
-        file_name = FILES_BY_SOURCE[config["source_system"]]
-        jobs.append((file_name, config_path))
-
+def run_files(spark, jobs, data_dir, table_root, run_id):
+    """Run (file_name, config_path) jobs in ascending file name order."""
     summaries = []
     for file_name, config_path in sorted(jobs, key=lambda job: job[0]):
         summaries.append(
@@ -217,8 +220,18 @@ def run_all(spark, config_paths, data_dir, table_root, run_id):
     return summaries
 
 
+def run_all(spark, config_paths, data_dir, table_root, run_id):
+    """Run every fixture file of every config, in ascending file name order."""
+    jobs = []
+    for config_path in config_paths:
+        config = mapping.load_config(config_path)
+        for file_name in FILES_BY_SOURCE[config["source_system"]]:
+            jobs.append((file_name, config_path))
+    return run_files(spark, jobs, data_dir, table_root, run_id)
+
+
 def main():
-    """Entry point. Runs the two fixtures into the given table root."""
+    """Entry point. Runs the three default fixtures into the given table root."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--table-root", default="data/g2_tables")
     parser.add_argument("--data-dir", default="data")

@@ -175,3 +175,40 @@ Status: BUILT AND TESTED ON 17 NOV 2026. 74 tests passed in the container, one p
 - Numbers and dates are matched as ASCII digits only. Reason: the default regex digit class accepts other scripts and int() converts them.
 - In-file identity window. The key is (source_system, record_id). A file run has one source, so resolve_in_file takes it as an argument and adds it to the rows it checks. Rows from different sources are never in one call. Found in the first G2 test run (17 tests failed on the missing column).
 - Value totals. A quarantined row counts towards a currency total only if its amount parsed. The persisted side now follows the same rule as the expected side. Before, rows with no parsed amount formed an empty NONE group on the persisted side and Feed A's report showed a zero NONE line. A currency whose valid amounts net to zero keeps its line. Found in the second G2 test run.
+
+## D15. Cross-file identity, and a three-file default run
+
+Status: ADOPTED AND BUILT, 18 November 2026
+Choice: before a file is written, the job reads the record ids and content hashes already loaded for the same source_system. A repeated id with the same content_hash is quarantined as DUPLICATE_ACROSS_FILES; the same id with a different hash is quarantined as CONFLICT_ACROSS_FILES, including when the stored id holds two different hashes. Ids are not compared across sources. An existing row-rule reason is never overwritten. The default run is file 1, file 3, file 2, in file name order.
+Reason: an id already loaded must not be loaded twice, and the frozen manifest for file 3 depends on both outcomes.
+Rejected alternative: last write wins, or trusting the sender to send each id once.
+Evidence: 90 tests passed and one three-file run with 10 standard and 19 quarantine rows on 18 November 2026. See docs\05_evidence_log.md.
+Note: the two-file generator statement in D11 is superseded by three files. D11 is left as written.
+
+## D16. Freeze the resolved rows before the two writes
+
+Status: ADOPTED AND BUILT, 18 November 2026
+Choice: after the row rules and both identity steps, the resolved rows are collected to the driver and rebuilt as a fixed frame (identity.freeze) before the STARTED row and before the standard and quarantine appends.
+Reason: six of 89 tests failed before the freeze. After the freeze change, the existing 89 tests plus one new regression test passed, 90 in total. That is consistent with a lazy re-read of the stored table between the two appends, not proven, because no test shows the unfrozen frame changing. See docs\05_evidence_log.md.
+Cost: one input file's rows are held in driver memory during the freeze. Not a large-feed design.
+
+## D17. Structure rejection: one REJECTED row, then stop
+
+Status: PLANNED, NOT BUILT (decision A)
+Choice: a structurally broken file is recorded as one REJECTED control row, then the run stops, prints a failure line, exits non-zero and never prints COMPLETED for that run.
+Reason: the failure must be visible in the control table, not only on the console.
+Rejected alternative: today's behaviour, where a structure problem stops the job with no control row.
+
+## D18. Partial state blocks the next run
+
+Status: PLANNED, NOT BUILT (decision B). It will supersede D6 when it is built. D6 is left as written.
+Choice: a STARTED control record with no COMPLETED record for the same identity (run_id, source_system, mapping_version, file_sha256) blocks the next run. Only COMPLETED clears it. REJECTED does not. There is no automatic repair, and a new output root is not a repair.
+Reason: only a completed load is evidence that a file's rows were fully written.
+Rejected alternative: letting any later record clear a STARTED record.
+
+## D19. An unopenable file is an error, not a rejection
+
+Status: PLANNED, NOT BUILT (decision C)
+Choice: a file that cannot be opened stops the run with an error and writes no control row. There is no fake or nullable file hash.
+Reason: a control row needs a real file_sha256, and a file that was never read has none.
+Rejected alternative: a REJECTED row with a placeholder fingerprint.

@@ -1,4 +1,4 @@
-"""Content hash and in-file duplicate and conflict resolution.
+"""Content hash, and in-file and cross-file duplicate and conflict resolution.
 
 The window uses count, min and max of content_hash only. Distinct window
 aggregates are not used.
@@ -6,6 +6,7 @@ aggregates are not used.
 
 import hashlib
 import json
+from pathlib import Path
 
 from pyspark.sql import Window
 from pyspark.sql.functions import (
@@ -20,6 +21,8 @@ from pyspark.sql.functions import (
 
 DUPLICATE_IN_FILE = "DUPLICATE_IN_FILE"
 CONFLICT_IN_FILE = "CONFLICT_IN_FILE"
+DUPLICATE_ACROSS_FILES = "DUPLICATE_ACROSS_FILES"
+CONFLICT_ACROSS_FILES = "CONFLICT_ACROSS_FILES"
 
 
 def _date_text(value):
@@ -74,3 +77,61 @@ def resolve_in_file(df, source_system):
         )
         .drop("identity_reason")
     )
+
+
+def load_standard_keys(spark, standard_path, source_system):
+    """Return the record ids and content hashes already loaded for one source.
+
+    The standard table does not exist on the first file of a fresh table
+    root, so an absent path returns an empty frame with the same two columns.
+    """
+    if not Path(standard_path).exists():
+        return spark.createDataFrame(
+            [], "record_id string, content_hash string"
+        )
+    return (
+        spark.read.format("delta")
+        .load(standard_path)
+        .filter(col("source_system") == source_system)
+        .select("record_id", "content_hash")
+    )
+
+
+def resolve_across_files(df, standard_keys):
+    """Add the cross-file identity outcome to rows whose reason is still null.
+
+    standard_keys must already be filtered to this file's source_system, so
+    the join key is record_id alone. df is the frame returned by
+    resolve_in_file and has no source_system column.
+
+    A stored id that holds two different hashes is a conflict, never a
+    duplicate. The output keeps exactly the input columns, in input order,
+    and one output row per input row.
+    """
+    keys = standard_keys.groupBy("record_id").agg(
+        spark_min("content_hash").alias("stored_hash_min"),
+        spark_max("content_hash").alias("stored_hash_max"),
+    )
+    joined = df.join(keys, "record_id", "left")
+    return joined.withColumn(
+        "reason",
+        when(col("reason").isNotNull(), col("reason"))
+        .when(col("stored_hash_min").isNull(), lit(None).cast("string"))
+        .when(
+            (col("content_hash") == col("stored_hash_min"))
+            & (col("stored_hash_min") == col("stored_hash_max")),
+            lit(DUPLICATE_ACROSS_FILES),
+        )
+        .otherwise(lit(CONFLICT_ACROSS_FILES)),
+    ).select(*df.columns)
+
+
+def freeze(spark, df):
+    """Return df as a fixed local frame, one evaluation, same schema.
+
+    Collects the rows to the driver and rebuilds the frame from them with
+    the explicit schema of df, so later table writes cannot change it. An
+    empty frame keeps its columns. Suitable for the size of one input file.
+    """
+    rows = df.collect()
+    return spark.createDataFrame(rows, df.schema)

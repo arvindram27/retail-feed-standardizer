@@ -1,6 +1,7 @@
 # Architecture
 
-These diagrams describe the G2 demo as it exists in this repository. They are
+These diagrams describe the demo as it exists in this repository: G2 plus the
+G3 cross-file work that is built. Planned G3 pieces are still dashed. They are
 text, not screenshots, so they can be reviewed in a diff.
 
 ## Level 1, context
@@ -10,7 +11,7 @@ Who and what surrounds the system: synthetic feeds go in, Delta tables and a pri
 ```mermaid
 flowchart LR
     team["Retail data team and analysts<br/>read the run report and the tables"]
-    feeds["Synthetic feed files<br/>A: CSV store_pos<br/>B: JSON lines ecommerce"]
+    feeds["Synthetic feed files<br/>A: two CSV store_pos files<br/>B: one JSON lines ecommerce file"]
     sys["Retail Feed Standardizer<br/>runs in one Docker container"]
     tables["Delta tables on a mounted folder<br/>sales_standard, sales_quarantine, ingest_files"]
     feeds -->|"input files"| sys
@@ -34,13 +35,13 @@ flowchart TB
     team["Analyst reads the printed report"]
     cfg -->|"mapping and rules"| job
     inp -->|"read on the driver"| job
-    job -->|"four appends per file"| store
+    job -->|"four appends per accepted file"| store
     job -->|"report"| team
 ```
 
 ## Level 3, components (Python modules, logical not deployable)
 
-The modules and their real imports, including the two G3 pieces that do not exist yet.
+The modules and their real imports. The two G3 pieces still to be built are dashed.
 
 ```mermaid
 flowchart LR
@@ -48,8 +49,8 @@ flowchart LR
     fileio["fileio.py<br/>driver read, structure checks"]
     mapping["mapping.py<br/>config, parsing, amounts, dates"]
     validation["validation.py<br/>row rules 1 to 7"]
-    identity["identity.py<br/>content hash, in-file window"]
-    control["control.py<br/>STARTED and COMPLETED rows"]
+    identity["identity.py<br/>content hash, in-file and cross-file identity, freeze"]
+    control["control.py<br/>STARTED and COMPLETED rows<br/>REJECTED and SKIPPED_REPLAY planned"]
     reconcile["reconcile.py<br/>expected and persisted totals"]
     schemas["schema.py<br/>column definitions"]
     session["spark_session.py<br/>schemas and session"]
@@ -91,8 +92,11 @@ flowchart TD
     B -- yes --> E["skip and count blank lines<br/>keep line number and raw text"]
     E --> G["Spark local mode applies the seven row rules<br/>first failure wins, in order:<br/>BAD_RECORD, MISSING_REQUIRED, BAD_TYPE,<br/>NEGATIVE_UNITS, NEGATIVE_VALUE, BAD_CURRENCY, FUTURE_DATE"]
     G --> C["collect validated rows to the driver<br/>as Python dicts"]
-    C --> I["identity window over (source_system, record_id)<br/>passing rows only"]
-    I --> M["decide in memory, nothing written yet:<br/>load, quarantine with reason,<br/>DUPLICATE_IN_FILE or CONFLICT_IN_FILE"]
+    C --> I["in-file identity window over (source_system, record_id)<br/>passing rows only"]
+    I --> K["read stored keys for this source<br/>identity.load_standard_keys"]
+    K --> L["cross-file identity, reason-null rows only<br/>DUPLICATE_ACROSS_FILES or CONFLICT_ACROSS_FILES"]
+    L --> F["freeze the resolved rows in driver memory<br/>identity.freeze"]
+    F --> M["resolved rows ready, nothing written yet:<br/>load, or quarantine with its reason<br/>(row-rule, in-file or across-file code)"]
     M --> S1["append STARTED control row"]
     S1 --> S2["append sales_standard"]
     S2 --> S3["append sales_quarantine"]
@@ -109,7 +113,9 @@ flowchart TD
 
 ## Limits shown by the diagrams
 
-- Driver-side read and collect.
-- Four non-atomic appends.
+- Driver-side read and collect. The resolved rows are collected to the driver a
+  second time and frozen, one input file at a time.
+- The stored keys of one source are read before each file.
+- Four non-atomic appends per accepted file.
 - No crash recovery.
-- One run observed.
+- Two runs observed, two-file on 17 Nov and three-file on 18 Nov.

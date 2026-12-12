@@ -61,17 +61,21 @@ Values, EUR: in 90.00, loaded 0.00, quarantined 90.00.
 Values, NONE (currency missing): in 45.00, loaded 0.00, quarantined 45.00.
 Lines 7 to 10 have no valid amount and add zero.
 
-## Run of both files in file name order (file 1 then file 2)
+## Run of files 1 and 2 only (the 17 Nov 2026 two-file run)
 rows_in 26, rows_loaded 9, rows_quarantined 17, blank_lines 1.
 Quarantine by reason: BAD_RECORD 2, MISSING_REQUIRED 2, BAD_TYPE 5, NEGATIVE_UNITS 1, NEGATIVE_VALUE 1, BAD_CURRENCY 2, FUTURE_DATE 1, DUPLICATE_IN_FILE 1, CONFLICT_IN_FILE 2. Sum 17.
 sales_standard has 9 rows. Value loaded: INR 575.50 + 3200.00 = 3775.50.
 
-## Frozen for G3 only (not generated in G1)
-File 3: feed_a_store_pos_2026-10-31.csv, source_system store_pos, same header. Sorts after file 1 and before file 2.
+## Run of all three files in file name order (file 1, file 3, file 2)
+rows_in 29, rows_loaded 10, rows_quarantined 19, blank_lines 1.
+Quarantine by reason: the 17 listed for files 1 and 2, plus DUPLICATE_ACROSS_FILES 1 and CONFLICT_ACROSS_FILES 1. Sum 19.
+sales_standard has 10 rows (4 from file 1, 1 from file 3, 5 from file 2). Value loaded: INR 575.50 + 90.00 + 3200.00 = 3865.50.
+
+## File 3: feed_a_store_pos_2026-10-31.csv (source_system store_pos)
 | Line | Content | Expected outcome |
 | ---- | ------- | ---------------- |
 | 1 | R1002,S01,1000000000028,2026-10-30,3,150.50,INR | DUPLICATE_ACROSS_FILES (identical to file 1 line 2) |
 | 2 | R1003,S02,1000000000035,2026-10-30,2,150.00,INR | CONFLICT_ACROSS_FILES (differs from file 1 line 3) |
 | 3 | R1020,S01,1000000000127,2026-10-29,1,90.00,INR | loaded (late arrival, older date, new id) |
 Counts: rows_in 3, loaded 1, quarantined 2. INR in 390.50, loaded 90.00, quarantined 300.50.
-Replay tests re-run file 1 unchanged (SKIPPED_REPLAY: sales_standard and sales_quarantine are unchanged, one new control record is added) and file 1 with a changed mapping_version (new load: the row validation rules run first, and only rows that pass them go through the identity rules).
+Planned, not built: replay tests would re-run file 1 unchanged (SKIPPED_REPLAY: sales_standard and sales_quarantine unchanged, one new control record added). Proposed behaviour, not tested: file 1 with a changed mapping_version would be a new load, where the row validation rules run first and only rows that pass them go through the identity rules.

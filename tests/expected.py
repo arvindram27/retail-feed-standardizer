@@ -28,6 +28,22 @@ FILE_A_VALUES = {
     "USD": {"in": "20.00", "loaded": "0.00", "quarantined": "20.00"},
 }
 
+FILE_A_G3 = {
+    "rows_in": 3,
+    "loaded": 1,
+    "quarantined": 2,
+    "blank_lines": 0,
+}
+
+FILE_A_G3_REASONS = {
+    "DUPLICATE_ACROSS_FILES": 1,
+    "CONFLICT_ACROSS_FILES": 1,
+}
+
+FILE_A_G3_VALUES = {
+    "INR": {"in": "390.50", "loaded": "90.00", "quarantined": "300.50"},
+}
+
 FILE_B = {
     "rows_in": 12,
     "loaded": 5,
@@ -57,6 +73,15 @@ COMBINED = {
     "inr_loaded": "3775.50",
 }
 
+COMBINED_G3 = {
+    "rows_in": 29,
+    "loaded": 10,
+    "quarantined": 19,
+    "blank_lines": 1,
+    "standard_rows": 10,
+    "inr_loaded": "3865.50",
+}
+
 HASH_MELANGE = (
     "2a9fd0124d59e542de04d7e9b508ae76a68e74cff91255d16d22fcddb44f7bcb"
 )
@@ -69,6 +94,12 @@ REPORT_A = [
     "loaded=4 quarantined=10 blank_lines=1",
     "currency=INR in=1050.50 loaded=575.50 quarantined=475.00",
     "currency=USD in=20.00 loaded=0.00 quarantined=20.00",
+]
+
+REPORT_A_G3 = [
+    "file=feed_a_store_pos_2026-10-31.csv status=COMPLETED rows_in=3 "
+    "loaded=1 quarantined=2 blank_lines=0",
+    "currency=INR in=390.50 loaded=90.00 quarantined=300.50",
 ]
 
 REPORT_B = [

@@ -56,3 +56,49 @@ synthetic fixture files at tiny scale.
   only, no re-run, no scale test, no Databricks run.
 - Still not done: Git commit, push, a Databricks run, CI, feed C and the
   late-arrival test.
+
+## G3 evidence, 18 Nov 2026
+
+Reported by Arvind from OpenCode runs on 18 November 2026 IST, reviewed against the printed source and results. These runs were not repeated for this log. Each entry records what printed and what it does not show.
+
+### 18 November 2026, G3a: file 3, tests and smoke
+
+Environment: image rfs-g3:g3a.
+- Tests: 77 passed.
+- Smoke: the default command printed three "fixture matches manifest" lines, the Delta line and SMOKE OK. File 3 is 211 bytes.
+Does not show: anything about cross-file identity, which was not built yet.
+
+### 18 November 2026, three-file tests, first run
+
+Environment: image rfs-g3:g3e.
+- Tests: 89 collected, 83 passed, 6 failed.
+- All six failures printed ROW_CHECK rows_in=3 but standard+quarantine=4 for file 3.
+Does not show: which table held the extra row, or why. No query was run against the tables at that point.
+
+### 18 November 2026, after the freeze change
+
+Environment: image rfs-g3:g3f, container rfs-g3f-pytest-001.
+- Tests: 90 collected, 90 passed, exit code 0. The suite is the 89 tests plus one new test, test_freeze_keeps_the_result_after_the_standard_table_changes.
+Does not show: the failure mechanism. No test compared the unfrozen and frozen frames against a changing table. The result is consistent with a lazy re-read of the stored table between the two writes. That explanation is not proven.
+
+### 18 November 2026, one real three-file run
+
+Environment: image rfs-g3:g3f, container rfs-g3f-run-001, fresh folder data\g3-002, table root /app/data/g3_tables, run id g3-real-001. Exit code 0. Nine report lines:
+- File 1: 14 in, 4 loaded, 10 quarantined, blank lines 1. INR in 1050.50, loaded 575.50, quarantined 475.00. USD in 20.00, loaded 0.00, quarantined 20.00.
+- File 3: 3 in, 1 loaded, 2 quarantined, blank lines 0. INR in 390.50, loaded 90.00, quarantined 300.50.
+- File 2: 12 in, 5 loaded, 7 quarantined, blank lines 0. EUR in 90.00, loaded 0.00, quarantined 90.00. INR in 3200.00, loaded 3200.00, quarantined 0.00. NONE in 45.00, loaded 0.00, quarantined 45.00.
+- Totals: 29 in, 10 loaded, 19 quarantined, INR loaded 3865.50.
+Does not show: a second run, any replay, any rejection, any partial state, or any file other than the three fixtures. One synthetic run in one table root.
+
+### 18 November 2026, read-only inspection of that run's tables
+
+Environment: image rfs-g3:g3f, container rfs-g3f-inspect-001, the folder mounted read-only.
+- sales_standard 10 rows, sales_quarantine 19 rows, ingest_files 6 rows, a STARTED and a COMPLETED row per file, all with run id g3-real-001.
+- File 3: R1002 DUPLICATE_ACROSS_FILES, R1003 CONFLICT_ACROSS_FILES, R1020 in the standard table once.
+- File 1's R1002 and R1003 are still present as first loaded.
+- The folder file count was 75 before and 75 after. That is not integrity evidence on its own. The read-only mount is the control.
+Does not show: any later run, or any behaviour of the planned rejection, replay or partial-state paths.
+
+### Planned, not evidence
+
+Decisions A, B and C, SKIPPED_REPLAY, partial-state recovery, a late-arrival test and protection for an existing table root have no entry here because none of them has run. The smoke script has not been run on image rfs-g3:g3f. Nothing for G3 is committed or pushed.

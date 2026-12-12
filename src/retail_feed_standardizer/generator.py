@@ -1,11 +1,11 @@
-"""Write the two frozen G1 fixtures exactly as recorded in the manifest.
+"""Write the three frozen fixtures exactly as recorded in the manifest.
 
 Python standard library only.
 
 Rules built into this module
     The lines are fixed text. There are no random values and no seed.
     Importing this module does nothing.
-    Running it as a script creates repo_root/data and writes exactly two
+    Running it as a script creates repo_root/data and writes exactly three
     files there. It writes nothing outside that folder.
     It never overwrites. An existing target file stops it before anything
     is written.
@@ -83,6 +83,16 @@ FEED_B_LINES = (
 )
 
 
+FEED_A_G3_FILE_NAME = "feed_a_store_pos_2026-10-31.csv"
+# File 3, frozen for G3. Same header as file 1. Three data lines, no blank line.
+FEED_A_G3_LINES = (
+    "receipt_line_id,store_id,gtin,sale_date,units,sales_amount,currency",
+    "R1002,S01,1000000000028,2026-10-30,3,150.50,INR",
+    "R1003,S02,1000000000035,2026-10-30,2,150.00,INR",
+    "R1020,S01,1000000000127,2026-10-29,1,90.00,INR",
+)
+
+
 def render(lines):
     """Return the given lines as text with a trailing newline."""
     return "\n".join(lines) + "\n"
@@ -95,7 +105,7 @@ def write_text_file(path, text):
 
 
 def main():
-    """Create data/ under the repo and write the two manifest files once."""
+    """Create data/ under the repo and write the three manifest files once."""
     this_file = REPO_ROOT / "src" / "retail_feed_standardizer" / "generator.py"
     if not this_file.is_file():
         raise RuntimeError(
@@ -103,13 +113,15 @@ def main():
         )
 
     feed_a_path = DATA_DIR / FEED_A_FILE_NAME
+    feed_a_g3_path = DATA_DIR / FEED_A_G3_FILE_NAME
     feed_b_path = DATA_DIR / FEED_B_FILE_NAME
-    for target in (feed_a_path, feed_b_path):
+    for target in (feed_a_path, feed_a_g3_path, feed_b_path):
         if target.exists():
             raise FileExistsError(str(target))
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     write_text_file(feed_a_path, render(FEED_A_LINES))
+    write_text_file(feed_a_g3_path, render(FEED_A_G3_LINES))
     write_text_file(feed_b_path, render(FEED_B_LINES))
 
 

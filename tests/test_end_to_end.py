@@ -70,9 +70,12 @@ def test_file_b_reason_counts(spark, tables, feed_b_file):
     assert dict(reasons) == values.FILE_B_REASONS
 
 
-def test_both_files_in_name_order(spark, tables, tmp_path):
+def test_all_files_in_name_order(spark, tables, tmp_path):
     write_lines(
         tmp_path, generator.FEED_A_LINES, generator.FEED_A_FILE_NAME
+    )
+    write_lines(
+        tmp_path, generator.FEED_A_G3_LINES, generator.FEED_A_G3_FILE_NAME
     )
     write_lines(
         tmp_path, generator.FEED_B_LINES, generator.FEED_B_FILE_NAME
@@ -84,21 +87,25 @@ def test_both_files_in_name_order(spark, tables, tmp_path):
 
     assert [item["file_name"] for item in summaries] == [
         generator.FEED_A_FILE_NAME,
+        generator.FEED_A_G3_FILE_NAME,
         generator.FEED_B_FILE_NAME,
     ]
-    assert sum(item["rows_in"] for item in summaries) == values.COMBINED[
+    assert sum(item["rows_in"] for item in summaries) == values.COMBINED_G3[
         "rows_in"
     ]
-    assert sum(item["rows_loaded"] for item in summaries) == values.COMBINED[
+    assert sum(item["rows_loaded"] for item in summaries) == values.COMBINED_G3[
         "loaded"
     ]
     assert sum(
         item["rows_quarantined"] for item in summaries
-    ) == values.COMBINED["quarantined"]
+    ) == values.COMBINED_G3["quarantined"]
+    assert sum(item["blank_lines"] for item in summaries) == values.COMBINED_G3[
+        "blank_lines"
+    ]
 
     frame = spark.read.format("delta").load(str(tables / "sales_standard"))
-    assert frame.count() == values.COMBINED["standard_rows"]
+    assert frame.count() == values.COMBINED_G3["standard_rows"]
     total = frame.filter(frame.currency == "INR").agg(
         {"sales_value": "sum"}
     ).collect()[0][0]
-    assert total == Decimal(values.COMBINED["inr_loaded"])
+    assert total == Decimal(values.COMBINED_G3["inr_loaded"])

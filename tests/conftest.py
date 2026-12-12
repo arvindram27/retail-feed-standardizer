@@ -37,6 +37,15 @@ def feed_a_file(tmp_path):
 
 
 @pytest.fixture
+def feed_a_g3_file(tmp_path):
+    from retail_feed_standardizer import generator
+
+    return write_lines(
+        tmp_path, generator.FEED_A_G3_LINES, generator.FEED_A_G3_FILE_NAME
+    )
+
+
+@pytest.fixture
 def feed_b_file(tmp_path):
     from retail_feed_standardizer import generator
 

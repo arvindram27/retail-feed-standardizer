@@ -1,6 +1,6 @@
 # Implemented vs planned
 
-Status is stated as it is at G2, 17 November 2026.
+Status is stated as it is on 18 November 2026, after the G3 cross-file work and one three-file run.
 Written means the file exists. The status words say whether it was run and tested.
 
 ## Written in G1
@@ -24,7 +24,7 @@ Written means the file exists. The status words say whether it was run and teste
 
 | Item | Status | Note |
 | ---- | ------ | ---- |
-| data\ folder | Exists | Holds smoke-001 and the G2 run folders g2-001 to g2-003; ignored by Git |
+| data\ folder | Exists | Holds smoke-001, the G2 run folders g2-001 to g2-003, and the G3 folders g3-001 and g3-002; ignored by Git |
 | Feed A fixture file | Exists under data\smoke-001 | Written by the smoke check in the container |
 | Feed B fixture file | Exists under data\smoke-001 | Written by the smoke check in the container |
 | Any Python execution | Smoke check and G2 containers | The G2 tests and one pipeline run happened in containers on 17 Nov 2026 |
@@ -43,16 +43,26 @@ Written means the file exists. The status words say whether it was run and teste
 | Unit and end to end tests | tests\ |
 | Hand computed expected values | tests\expected.py |
 | Sample record lineage | docs\03_sample_record_lineage.md |
-| Data contracts and failure cases | docs\04_data_contracts_and_failure_cases.md |
+| Data contracts and failure cases | docs\04_contracts_and_failure_cases.md |
 
-## Planned for G3
+## G3 so far (18 November 2026)
+
+| Item | File | Status |
+| ---- | ---- | ------ |
+| Cross-file identity, stored-key read, freeze | src\retail_feed_standardizer\identity.py | Written and exercised: 90 tests passed on 18 Nov 2026, one three-file run |
+| Three-file default run in file name order | src\retail_feed_standardizer\pipeline.py | Written and exercised: nine report lines on 18 Nov 2026 |
+| File 3 fixture | src\retail_feed_standardizer\generator.py, docs\fixture_manifest.md | Written and matched byte for byte in the G3a smoke check |
+| Project README with limits | README.md | Updated for G3 |
+
+## Planned for G3, not built
 
 | Item | Planned file |
 | ---- | ------------ |
-| Replay rules (in-file duplicate and conflict rules moved to G2) | src\retail_feed_standardizer\identity.py |
-| Structure rejection and partial state detection | src\retail_feed_standardizer\rejection.py |
-| Replay, identity, rejection and partial state tests | tests\ |
-| Project README with limits | README.md |
+| Replay and SKIPPED_REPLAY | not yet decided |
+| Structure rejection, REJECTED row then stop | not yet decided |
+| Partial-state detection and recovery | not yet decided |
+| Protection for an existing table root | not yet decided |
+| Late-arrival order test | tests\ |
 | Walkthrough | docs\07_walkthrough.md |
 | Interview Q and A | docs\08_interview_qa.md |
 | Understanding check notes | docs\09_understanding_checks.md |

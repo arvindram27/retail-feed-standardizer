@@ -1,6 +1,6 @@
 # Data contracts and failure cases
 
-Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipeline run on both fixture files, and one separate read-only inspection of the saved tables). Synthetic data at tiny scale. See docs\05_evidence_log.md for what was observed.
+Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipeline run on both fixture files, and one separate read-only inspection of the saved tables). Also checked on 18 Nov 2026: a three-file suite of 90 tests passed, one three-file run, and one read-only inspection of the saved tables. Planned behaviour is marked as planned. Synthetic data at tiny scale. See docs\05_evidence_log.md for what was observed.
 
 ## Input contract
 
@@ -11,8 +11,9 @@ Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipe
 - The required field list is read from required_source_fields or required_source_columns, exactly one of the two.
 - Blank lines elsewhere are skipped and counted as blank_lines.
 - JSON lines: no header. Blank lines are skipped and counted the same way.
-- A structure problem stops that file before any write. The run stops at the
-  first such file. G3 turns this into a REJECTED record.
+- Built: a structure problem stops that file before any write, and the run
+  stops at the first such file. No control row is written.
+- Planned, not built: one REJECTED control row, then the run stops.
 
 ## Row rules, in order, first failure wins
 
@@ -40,7 +41,13 @@ Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipe
 - content_hash covers the six business fields only.
 - Same key, same hash: one kept, the rest DUPLICATE_IN_FILE.
 - Same key, different hash: all CONFLICT_IN_FILE.
-- Covered by test_content_hash.py, test_row_rules.py and test_input_structure.py.
+- Built: against rows already loaded for the same source_system, reason-null
+  rows only, the same key with the same content_hash is DUPLICATE_ACROSS_FILES,
+  and the same key with a different content_hash is CONFLICT_ACROSS_FILES. A
+  stored key holding two different hashes is a conflict. An existing row-rule
+  reason is never overwritten. Ids are not compared across sources.
+- Covered by test_content_hash.py, test_row_rules.py, test_input_structure.py
+  and the cross-file identity tests.
 
 ## Reconciliation contract
 
@@ -57,9 +64,11 @@ Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipe
 
 ## Control contract
 
-- Append-only history: STARTED, then COMPLETED, per file per run.
+- Built: append-only history, STARTED then COMPLETED, per file per run.
 - STARTED counts, totals and finished_at are NULL.
 - Rows are never updated.
+- Planned, not built: one REJECTED row for a structurally broken file, and one
+  SKIPPED_REPLAY row for a replay.
 - Covered by test_control.py.
 
 ## Observed in the 17 Nov 2026 run
@@ -71,13 +80,18 @@ Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipe
 - Standard keys were unique: 9 rows and 9 distinct keys.
 - Every table field reads back as nullable, so NOT NULL is not enforced by the saved tables.
 
-## Failure cases not in G2
+## Built since G2
 
-- Cross-file duplicates and conflicts.
-- Replay by key.
-- Structure rejection records.
-- Partial-state detection.
-- Late arrival.
+- Cross-file duplicates and conflicts, as DUPLICATE_ACROSS_FILES and
+  CONFLICT_ACROSS_FILES.
+
+## Planned and not built
+
+- Replay by key, as one SKIPPED_REPLAY control row.
+- Structure rejection, as one REJECTED control row and then a stop.
+- Partial-state detection, and partial-state recovery.
+- A late-arrival order test.
+- Protection against a second run into an existing table root.
 - Corrections.
 
 ## Honest limits
@@ -85,6 +99,8 @@ Status: checked against one Docker run on 17 Nov 2026 (74 tests passed, one pipe
 Driver side file read, no crash recovery, separate Delta transactions,
 reference date from config, synthetic data at tiny scale.
 The row rules run through Spark, but their output is collected to the driver
-and rebuilt as a DataFrame before the duplicate window and the writes. This
-is a tiny input design, not a scale design.
+and rebuilt as a DataFrame before the duplicate window and the writes. The
+resolved rows are collected to the driver a second time and frozen before the
+two appends. Each collection holds one input file's rows, so this is a tiny
+input design, not a scale design.
 - One pipeline run only. A second run on the same input, other file names and scale are not tested.

@@ -2,8 +2,8 @@
 
 Runs inside the container only. It does three things:
   1. Prints the Python, PySpark, Delta and Java versions.
-  2. Runs the generator, then compares the two files it wrote with the
-     frozen fixture manifest, line by line.
+  2. Runs the generator, then compares the three files it wrote with the
+     frozen fixture manifest, byte for byte.
   3. Writes a three row Delta table under /tmp, reads it back and checks
      the row count and the exact sum.
 
@@ -51,9 +51,13 @@ def expected_files(manifest_text):
     feed_a = [FEED_A_HEADER]
     for cell in manifest_rows(manifest_text, "File 1:"):
         feed_a.append("" if cell == EMPTY_LINE_MARKER else cell)
+    feed_a_g3 = [FEED_A_HEADER]
+    for cell in manifest_rows(manifest_text, "File 3:"):
+        feed_a_g3.append("" if cell == EMPTY_LINE_MARKER else cell)
     feed_b = manifest_rows(manifest_text, "File 2:")
     return {
         "feed_a_store_pos_2026-10-30.csv": "\n".join(feed_a) + "\n",
+        "feed_a_store_pos_2026-10-31.csv": "\n".join(feed_a_g3) + "\n",
         "feed_b_ecommerce_2026-10-31.jsonl": "\n".join(feed_b) + "\n",
     }
 
@@ -67,8 +71,8 @@ def check_generator_against_manifest():
     if written != sorted(expected):
         fail("data folder holds " + repr(written) + ", expected " + repr(sorted(expected)))
     for name, text in expected.items():
-        actual = (DATA_DIR / name).read_text(encoding="utf-8")
-        if actual != text:
+        actual = (DATA_DIR / name).read_bytes()
+        if actual != text.encode("utf-8"):
             fail("content of " + name + " differs from the manifest")
         print("fixture matches manifest: " + name)
 

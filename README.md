@@ -20,14 +20,16 @@ Bad rows that vanish make totals impossible to explain.
 In a run that completes, every data row of an accepted file ends in the
 standard table or in quarantine with a reason, and the counts must add up.
 Blank lines and the CSV header are not data rows. A file with a broken
-structure stops the job before anything is written. Writing that down as a
-rejected record is planned for G3.
+structure still stops the job before anything is written. Recording that as
+one REJECTED control row, and then stopping, is planned and not built.
 
-## What is implemented in G2
+## What is implemented in G2 and G3 so far
 
-- Two synthetic feeds. Feed A is CSV with comma delimiters (`store_pos`,
-  `configs/feed_a_store_pos.json`). Feed B is JSON lines (`ecommerce`,
-  `configs/feed_b_ecommerce.json`). The fixtures are fixed text in
+- Two synthetic feeds and three fixture files. Feed A is CSV with comma
+  delimiters (`store_pos`, `configs/feed_a_store_pos.json`) and has two files,
+  `feed_a_store_pos_2026-10-30.csv` and `feed_a_store_pos_2026-10-31.csv`.
+  Feed B is JSON lines (`ecommerce`, `configs/feed_b_ecommerce.json`) and has
+  one file. All three are fixed text in
   `src/retail_feed_standardizer/generator.py`; `data/` is gitignored.
 - Field mapping, date handling and allowed currencies are read from a JSON
   config per feed. Two formats are supported, CSV and JSON lines. A new feed
@@ -45,6 +47,13 @@ rejected record is planned for G3.
   and the rest are DUPLICATE_IN_FILE. Today the code keeps the first by line
   number. That is current behaviour, not a tested promise. Different content
   under one key quarantines all occurrences as CONFLICT_IN_FILE.
+- Cross-file identity against `sales_standard` (`identity.py`): for the same
+  `source_system`, a record id already loaded with the same `content_hash` is
+  quarantined as DUPLICATE_ACROSS_FILES; the same id with a different hash is
+  quarantined as CONFLICT_ACROSS_FILES, including when the stored id holds two
+  different hashes. Ids are not compared across sources. An existing row-rule
+  reason is never overwritten. The resolved rows are frozen once
+  (`identity.freeze`), before the STARTED control row and before both writes.
 - Three Delta tables (`pipeline.table_paths`): `sales_standard`,
   `sales_quarantine`, `ingest_files`.
 - A control history of two rows per file run, STARTED then COMPLETED, never
@@ -69,6 +78,25 @@ Observed in Docker image `rfs-g2:g2e` (`docs/05_evidence_log.md`):
 - A separate read-only look at the saved tables found 9 standard rows,
   17 quarantine rows and 4 control rows, with 9 distinct standard keys.
 
+## Observed results, 18 November 2026
+
+Reported from Arvind's OpenCode runs on 18 November 2026, reviewed against the
+printed output and not re-run for this document. Full detail is in
+`docs/05_evidence_log.md`.
+
+- G3a: 77 tests passed and the smoke check printed `SMOKE OK` with file 3
+  (an earlier, smaller suite).
+- The three-file suite first had 6 failures out of 89 tests. After the freeze
+  change and one added test (89 to 90 tests), 90 of 90 passed. That is
+  consistent with a lazy re-read of the stored table between the two writes.
+  It is not proven, because no test shows the unfrozen frame changing.
+- One real three-file run (run id `g3-real-001`): 29 rows in, 10 loaded,
+  19 quarantined, INR loaded 3865.50.
+- Read-back of that run's tables: `sales_standard` 10 rows,
+  `sales_quarantine` 19 rows, `ingest_files` 6 rows (STARTED and COMPLETED per
+  file). File 3: R1002 DUPLICATE_ACROSS_FILES, R1003 CONFLICT_ACROSS_FILES,
+  R1020 loaded once.
+
 ## How to run
 
 The repo has no run script or Makefile. The Dockerfile's own command is
@@ -90,20 +118,29 @@ docker run --mount "type=bind,source=$out,target=/app/data" retail-feed-standard
 if ($LASTEXITCODE -ne 0) { throw "pipeline run failed" }
 ```
 
-Each step stops the script if it fails. The folder path must not contain a comma. Use a new folder for every pipeline run. Re-run safety is not implemented in G2. It has no replay and no cross-file check, so a pipeline run against Delta tables that already exist in a folder may append duplicate rows. That was not tried. After a run, `out-001` holds the generated fixture files and the Delta tables under `g2_tables`, and the printed report should match `docs/fixture_manifest.md`. No automatic removal is set (no `--rm`), so Docker keeps each stopped container. Nothing in these steps cleans them up. The image's default command, `python scripts/smoke_runtime.py`, is a runtime check and is not needed for the steps above.
+Each step stops the script if it fails. The folder path must not contain a comma. Use a new folder for every pipeline run. Replay and protection for a table root that already exists are planned and not built, so a second run into a used folder has not been tried. Cross-file identity is built: a file that repeats a record id already loaded for its source is quarantined as DUPLICATE_ACROSS_FILES or CONFLICT_ACROSS_FILES instead of being loaded twice. The default run processes file 1, file 3 and file 2 in that order. After a run, `out-001` holds the generated fixture files and the Delta tables under `g2_tables`, and the printed report should match the three-file block in `docs/fixture_manifest.md`. No automatic removal is set (no `--rm`), so Docker keeps each stopped container. Nothing in these steps cleans them up. The image's default command, `python scripts/smoke_runtime.py`, is a runtime check and is not needed for the steps above.
 
 The pipeline flags `--table-root`, `--data-dir` and `--run-id` exist in
 `pipeline.main()`. The image pins Python 3.13 and Java 17, and installs
 `pyspark==4.2.0` and `delta-spark==4.4.1` from `requirements-spark.txt`.
 
-## Planned for G3
+## Implemented in G3 so far
 
-- Cross-file duplicates and conflicts.
+- Cross-file duplicates and conflicts against `sales_standard`, with existing
+  row-rule reasons kept.
+- File 3, `feed_a_store_pos_2026-10-31.csv`, in the generator, the manifest and
+  the smoke byte check.
+- A default run over three files in file name order. 90 tests passed on
+  18 Nov 2026.
+
+## Planned and not built
+
 - Replay and SKIPPED_REPLAY.
-- Structure rejection as a REJECTED control row.
-- Partial-state detection.
-- Late-arrival order test.
-- README limits and the walkthrough and Q and A written from the real build.
+- Structure rejection as one REJECTED control row, then a stop.
+- Partial-state detection, and partial-state recovery.
+- A late-arrival order test.
+- Protection against a second run into an existing table root.
+- A walkthrough and a Q and A written from the real build.
 
 ## Not planned for the minimum demo, optional later or out of scope
 
@@ -117,18 +154,22 @@ The pipeline flags `--table-root`, `--data-dir` and `--run-id` exist in
 - Synthetic data only, tiny scale. Not a production system.
 - Each file is read on the driver, validated in Spark local mode, and the
   validated rows are collected back to the driver as Python objects before
-  the duplicate check. This is a tiny-input design and says nothing about
-  scale.
+  the duplicate check. The resolved rows are collected to the driver a second
+  time and frozen before the two appends. Each collection holds one input
+  file's rows. This is a tiny-input design and says nothing about scale.
 - Each file causes four separate Delta appends over three tables, in this
   order: STARTED control row, sales_standard, sales_quarantine, COMPLETED
   control row. They are not one atomic commit. No crash recovery is claimed.
   A failure after the STARTED row and before the COMPLETED row is written can
   leave a STARTED row with no COMPLETED row, and partial table writes.
-- A second run into a used output folder is not detected in G2 and may add
-  the same rows again. That was not tried. Replay handling is planned for G3.
+- A second run into a used output folder is not detected or prevented. Replay
+  and protection for an existing table root are planned and not built, and a
+  second run has not been tried. Cross-file identity does quarantine a record
+  id that is already loaded as DUPLICATE_ACROSS_FILES or CONFLICT_ACROSS_FILES.
 - On read-back every field in all three tables reported nullable, so NOT NULL
   is not enforced by the saved tables.
-- No Databricks run and no CI. One pipeline run only; no re-run or scale
+- No Databricks run and no CI. Two demo pipeline runs exist, a two-file run on
+  17 Nov 2026 and a three-file run on 18 Nov 2026. No re-run test and no scale
   test.
 - Order independence is only stated for files with different record ids, and
   is not tested yet.
